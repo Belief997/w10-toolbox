@@ -8,7 +8,10 @@ const DEFAULTS = Object.freeze({
   intervalSec: 60,
   // [{ kind: 'change'|'query', ref: '10231' | 'reviewer:self is:open' }]
   track: [],
-  // 不订阅的条目：cell id（change 是 `<base>|<编号>`，构建是 `build|<job>`）。
+  // 明确**订阅**的条目（覆盖默认值）。构建默认只订阅本人发起的，
+  // 别人发起的那几轮想追就在这里记一笔
+  subscribedItems: [],
+  // 不订阅的条目：change 是 `<base>|<编号>`，构建是 `build|<job>#<编号>`。
   // 命中的不进竖条、不弹通知；但仍然列在主界面的「未订阅」区里，随时能放回来
   mutedItems: [],
   // always = 竖条常驻；autoHide = 只在光标靠边时露出
@@ -21,6 +24,8 @@ const DEFAULTS = Object.freeze({
   sort: 'urgency',
   // auto = Win11 上用真亚克力；tint = 只用半透明底色
   material: 'auto',
+  // 卡片 / 主界面窗口的底色：dark = 原来那套深玻璃；light = 灰白（接近任务栏）
+  tone: 'dark',
   // 背景不透明度（0-100）。竖条直接用，卡片自动加厚保证文字可读。
   glassAlpha: 70,
   // 只看最近多少天的改动（0 = 不限）。默认两周
@@ -67,6 +72,7 @@ function normalize(config) {
 
   next.sort = next.sort === 'recent' ? 'recent' : 'urgency';
   next.material = next.material === 'tint' ? 'tint' : 'auto';
+  next.tone = next.tone === 'light' ? 'light' : 'dark';
   const settingsAlpha = Number(next.settingsAlpha);
   next.settingsAlpha = Number.isFinite(settingsAlpha)
     ? Math.max(0, Math.min(100, Math.round(settingsAlpha))) : 92;
@@ -113,6 +119,9 @@ function normalize(config) {
   next.wechat = { enabled: wechat.enabled === true, flow: String(wechat.flow || '').trim() };
   next.scanRoots = (Array.isArray(next.scanRoots) ? next.scanRoots : [])
     .map((dir) => String(dir).trim())
+    .filter(Boolean);
+  next.subscribedItems = (Array.isArray(next.subscribedItems) ? next.subscribedItems : [])
+    .map((id) => String(id).trim())
     .filter(Boolean);
   next.mutedItems = (Array.isArray(next.mutedItems) ? next.mutedItems : [])
     .map((id) => String(id).trim())

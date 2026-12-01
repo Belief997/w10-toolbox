@@ -38,12 +38,41 @@ html, body {
   flex-direction: column;
   border-radius: 14px;
   overflow: hidden;
+  /* 默认给一层实底（读得清）；拿到真亚克力之后换成薄玻璃，后面就是磨砂的桌面 */
   background-color: rgba(18, 22, 28, 0.99);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 42%);
   border: 1px solid var(--line);
 }
 
 /* ---- 标题栏 -------------------------------------------------------------- */
+
+/* 有真亚克力：外壳薄下去，露出后面的磨砂模糊 */
+body[data-material="native"] .shell {
+  background-color: rgba(18, 22, 28, 0.62);
+  backdrop-filter: blur(24px) saturate(120%);
+}
+body[data-material="native"][data-tone="light"] .shell {
+  background-color: rgba(243, 246, 249, 0.58);
+}
+
+/* 灰白底色（接近 Windows 任务栏）：只换颜色，布局不动 */
+body[data-tone="light"] .shell {
+  background-color: rgba(243, 246, 249, 0.99);
+  border-color: rgba(20, 24, 30, 0.12);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 46%);
+}
+body[data-tone="light"] {
+  --text: #1b212a;
+  --muted: #5b6673;
+  --line: rgba(20, 24, 30, 0.13);
+  --line-soft: rgba(20, 24, 30, 0.08);
+  --overlay-rgb: 20, 24, 30;
+  --accent: #2f7d63;
+  --accent-rgb: 47, 125, 99;
+  --red: #b3443a;
+  --orange: #9a6b1f;
+  color-scheme: light;
+}
 
 .titlebar {
   flex: 0 0 auto;
@@ -103,9 +132,25 @@ html, body {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
   padding: 2px 0 10px;
 }
+
+/* 自定义滚动条。**不能设 scrollbar-width** —— 那个标准属性一设，
+   ::-webkit-scrollbar 就不生效，Windows 上会退回原生细滚动条，
+   两端还会冒出上下箭头按钮。下面这些暗色细条和设置窗一致。 */
+.scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll::-webkit-scrollbar-button { display: none; }
+.scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--overlay-rgb), 0.12);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.2);
+  background-clip: content-box;
+}
+.scroll::-webkit-scrollbar-track { background: transparent; }
 
 .group + .group { margin-top: 4px; }
 

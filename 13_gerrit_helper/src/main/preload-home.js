@@ -18,5 +18,7 @@ contextBridge.exposeInMainWorld('gerritHome', {
   // 悬浮气泡：把这一行的位置报给主进程，气泡是**窗口外**的独立窗口
   hover: (id, rect) => ipcRenderer.send('home:hover', { id, rect }),
   unhover: () => ipcRenderer.send('home:unhover'),
-  onState: (callback) => subscribe('home:state', callback)
+  onState: (callback) => subscribe('home:state', callback),
+  // 有没有真亚克力（决定外壳用半透明还是一层实底）
+  onMaterial: (callback) => subscribe('home:material', callback)
 });

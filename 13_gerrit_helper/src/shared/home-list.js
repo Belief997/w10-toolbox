@@ -27,7 +27,11 @@ function titleOf(cell) {
 function metaOf(cell) {
   if (cell.kind === 'build') {
     const state = String(cell.state || cell.status || '');
-    return STATUS_LABEL[state] || state;
+    const parts = [STATUS_LABEL[state] || state];
+    // 谁发起的：别人发起的构建默认不在订阅里，写出来才知道为什么
+    const who = cell.startedBy?.name || '';
+    if (who) parts.push(`由 ${who} 发起`);
+    return parts.join(' · ');
   }
   const parts = [];
   if (cell.patchset) parts.push(`PS ${cell.patchset}`);
@@ -53,12 +57,38 @@ function mutedKeySet(mutedIds) {
   return new Set((mutedIds || []).map(muteKey));
 }
 
-function toHomeItem(cell, mutedSet) {
-  const muted = mutedSet instanceof Set ? mutedSet : new Set(mutedSet || []);
+// 订阅用的键：change 是 `<服务器>|<编号>`；构建是 `build|<job>#<编号>` ——
+// 构建的键必须带构建号：每来一轮新构建都要重新按"谁发起的"判默认值，
+// 否则取消订阅某一轮会把整个 job 的后续几轮一起取消掉。
+function subKey(cell) {
+  if (cell?.kind === 'build') return `build|${cell.job || ''}#${cell.number ?? ''}`;
+  return String(cell?.id || '');
+}
+
+// 这一条现在在不在订阅里：
+//   明确取消（mutedItems）→ 不在
+//   明确订阅（subscribedItems）→ 在
+//   否则看默认值：change 默认在；构建**只默认订阅本人发起的**
+//   （startedByMe 判断不出来时按"是"处理，见 shared/build.js）
+function subscriptionFilter(config = {}) {
+  const muted = mutedKeySet(config.mutedItems);
+  const pinned = mutedKeySet(config.subscribedItems);
+  return (cell) => {
+    const key = muteKey(subKey(cell));
+    if (muted.has(key)) return false;
+    if (pinned.has(key)) return true;
+    return cell?.kind === 'build' ? cell.startedByMe !== false : true;
+  };
+}
+
+function toHomeItem(cell, isSubscribed = () => true) {
+  const subscribed = typeof isSubscribed === 'function'
+    ? Boolean(isSubscribed(cell))
+    : !(new Set(isSubscribed || [])).has(muteKey(cell?.id));
   return {
     id: cell.id,
     kind: cell.kind === 'build' ? 'build' : 'change',
-    tracked: !muted.has(muteKey(cell.id)),
+    tracked: subscribed,
     // 主体文字：change 是"项目 #号" + 标题，构建是"job #号" + 当前 stage
     title: titleOf(cell),
     subject: String(cell.subject || ''),
@@ -74,6 +104,8 @@ function toHomeItem(cell, mutedSet) {
     project: String(cell.project || ''),
     url: String(cell.url || ''),
     status: String(cell.status || cell.state || ''),
+    // 构建才有：谁触发的
+    startedBy: cell.startedBy?.name || '',
     events: (Array.isArray(cell.events) ? cell.events : []).slice(0, 5).map((event) => ({
       ts: Number(event.ts) || 0,
       author: String(event.author || ''),
@@ -95,4 +127,7 @@ function splitItems(items, now = Date.now()) {
   return { tracked, muted, at: now };
 }
 
-module.exports = { STATUS_LABEL, metaOf, muteKey, mutedKeySet, splitItems, titleOf, toHomeItem };
+module.exports = {
+  STATUS_LABEL, metaOf, muteKey, mutedKeySet, splitItems, subKey, subscriptionFilter,
+  titleOf, toHomeItem
+};

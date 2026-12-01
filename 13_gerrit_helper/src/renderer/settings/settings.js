@@ -76,6 +76,7 @@
     $('snap').checked = config.snap !== false;
     $('sort').value = config.sort || 'urgency';
     $('material').value = config.material === 'tint' ? 'tint' : 'auto';
+    $('tone').value = config.tone === 'light' ? 'light' : 'dark';
     $('glassAlpha').value = String(config.glassAlpha ?? 70);
     $('settingsAlpha').value = String(config.settingsAlpha ?? 92);
     $('settingsAlphaValue').textContent = `${$('settingsAlpha').value}%`;
@@ -128,6 +129,7 @@
       snap: $('snap').checked,
       sort: $('sort').value,
       material: $('material').value,
+      tone: $('tone').value,
       glassAlpha: Number($('glassAlpha').value),
       settingsAlpha: Number($('settingsAlpha').value),
       recentDays: Number($('recentDaysInput').value) || 0,
@@ -168,7 +170,7 @@
   //
   // 用事件委托挂在 document 上：不依赖每个控件的 id 是否正确，
   // 也不会因为某个控件被重排/替换而丢事件。
-  const PREVIEW_FIELDS = ['mode', 'snap', 'sort', 'glassAlpha', 'settingsAlpha', 'material'];
+  const PREVIEW_FIELDS = ['mode', 'snap', 'sort', 'glassAlpha', 'settingsAlpha', 'material', 'tone'];
   let previewTimer = 0;
 
   function readDisplay() {
@@ -179,7 +181,8 @@
       glassAlpha: Number($('glassAlpha').value),
       settingsAlpha: Number($('settingsAlpha').value),
       recentDays: Number($('recentDaysInput').value) || 0,
-      material: $('material').value
+      material: $('material').value,
+      tone: $('tone').value
     };
   }
 

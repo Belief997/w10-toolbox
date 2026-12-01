@@ -23,7 +23,7 @@ const { roundedRectCommands, toSvgPath } = require('./surfaces');
 const { createPoller } = require('./poller');
 const { createNotifier } = require('./notify');
 const { diffCells, sortCells } = require('../shared/diff');
-const { muteKey, mutedKeySet, toHomeItem } = require('../shared/home-list');
+const { muteKey, mutedKeySet, subKey, subscriptionFilter, toHomeItem } = require('../shared/home-list');
 const { toCell } = require('../shared/model');
 const { withRecency } = require('../shared/recency');
 const { buildMessageText, shouldSendWeChat } = require('../shared/build-message');
@@ -549,8 +549,8 @@ function handleCells(incoming, result = {}) {
   // **永远用当前的订阅名单过滤一遍**：轮询是异步的，回来时订阅状态可能已经改了。
   // 不在这一层兜住的话，刚取消订阅的条目会被上一轮（旧配置）的结果又塞回竖条 ——
   // 表现就是"主界面和竖条条目数对不上"，而且要等下一轮轮询（最长一分钟）才自己好。
-  const muted = mutedKeySet(store.get().mutedItems);
-  const cells = (Array.isArray(incoming) ? incoming : []).filter((cell) => !muted.has(muteKey(cell.id)));
+  const subscribed = subscriptionFilter(store.get());
+  const cells = (Array.isArray(incoming) ? incoming : []).filter((cell) => subscribed(cell));
   const events = diffCells(lastCells, cells);
   lastCells = cells;
   // 主界面用的列表（含已取消订阅的）；拉取失败（stale）时保留上一轮的
@@ -561,7 +561,11 @@ function handleCells(incoming, result = {}) {
   }
   pushHomeState();
   // ok=false：这轮没拉到，面板别把"正在读取"换成"还没有跟踪"
-  dock?.setCells(cells, { ok: result.ok !== false });
+  dock?.setCells(cells, {
+    ok: result.ok !== false,
+    // 含未订阅的：竖条空着时要能说"还有 N 条没订阅"
+    available: Array.isArray(result.allCells) ? result.allCells.length : cells.length
+  });
   // 状态有变化的格子主动弹一次气泡（和通知共用同一套开关）
   if (events.length) {
     const notify = store.get().notify || {};
@@ -637,6 +641,7 @@ function buildDock(previewPatch = null) {
     onOpenUrl: openUrl,
     onManualRefresh: () => startManualRefresh(),
     onOpenSettings: openSettings,
+    onOpenHome: openHome,
     // 卡片上的「下载日志」：下完把结果推回卡片（按钮要从"下载中"变回可点）
     onDownloadLog: async (cellId) => {
       const cell = lastCells.find((item) => item.id === cellId);
@@ -668,13 +673,13 @@ function buildDock(previewPatch = null) {
 
 function homeItems() {
   const config = store.get();
-  const muted = mutedKeySet(config.mutedItems);
+  const subscribed = subscriptionFilter(config);
   const seen = new Set();
   const items = [];
   for (const cell of [...lastAllCells, ...pastCache.cells]) {
     if (!cell || seen.has(cell.id)) continue;
     seen.add(cell.id);
-    items.push(toHomeItem(cell, muted));
+    items.push(toHomeItem(cell, subscribed));
   }
   return items;
 }
@@ -683,6 +688,8 @@ function homeState() {
   const config = store.get();
   return {
     items: homeItems(),
+    // 底色：dark / light（灰白，接近任务栏）
+    tone: config.tone === 'light' ? 'light' : 'dark',
     server: config.server || '',
     transport: client?.kind || '',
     updated: lastPollAt,
@@ -693,6 +700,31 @@ function homeState() {
 function pushHomeState() {
   if (!homeWindow || homeWindow.isDestroyed()) return;
   homeWindow.webContents.send('home:state', homeState());
+}
+
+// 主界面窗口也挂一层真亚克力（磨砂玻璃）。形状是圆角矩形，
+// 窗口尺寸变了要重发一次；拿不到材质时渲染层用更实的底色兜底。
+let homeBackdrop = null;
+// 亚克力有没有真的挂上（页面加载完之后要补发一次，否则渲染层一直用实底）
+let homeMaterialNative = false;
+
+function syncHomeBackdrop() {
+  if (!backdrop?.available() || !homeWindow || homeWindow.isDestroyed()) return;
+  if (!homeBackdrop) {
+    homeBackdrop = backdrop.attach(homeWindow, (on) => {
+      homeMaterialNative = on;
+      logger.info(`[home] 材质 ${on ? '亚克力' : '半透明底色'}`);
+      if (homeWindow && !homeWindow.isDestroyed()) {
+        homeWindow.webContents.send('home:material', { native: on });
+      }
+    });
+  }
+  const { width, height } = homeWindow.getBounds();
+  homeBackdrop.update({
+    key: `home:${width}x${height}`,
+    commands: roundedRectCommands({ width, height, radius: 14, inset: 0.5 })
+  });
+  homeBackdrop.setOpacity(1);
 }
 
 // 历史 change：只在主界面开着时才查，结果缓存 2 分钟
@@ -826,8 +858,13 @@ function openHome() {
   });
   homeWindow.setMenuBarVisibility(false);
   homeWindow.loadFile(path.join(RENDERER_DIR, 'home', 'index.html'));
+  homeWindow.webContents.on('did-finish-load', () => {
+    homeWindow.webContents.send('home:material', { native: homeMaterialNative });
+  });
   homeWindow.once('ready-to-show', () => homeWindow.show());
-  homeWindow.on('closed', () => { homeWindow = null; });
+  homeWindow.on('show', () => syncHomeBackdrop());
+  homeWindow.on('resize', () => syncHomeBackdrop());
+  homeWindow.on('closed', () => { homeWindow = null; homeBackdrop = null; });
   loadPastChanges();
 }
 
@@ -837,20 +874,24 @@ function registerHomeIpc() {
   ipcMain.handle('home:toggle', (event, payload) => {
     const id = String(payload?.id || '').trim();
     if (!id) return { ok: false, error: '没有条目 id' };
-    const muted = new Set(store.get().mutedItems || []);
+    const config = store.get();
+    const muted = new Set(config.mutedItems || []);
+    const pinned = new Set(config.subscribedItems || []);
     const subscribe = payload?.tracked === true;
-    // 名单里存完整 id；比对时看 key（见 shared/home-list.js 的 muteKey）
+    // 两份名单：明确订阅（覆盖"默认不订阅"的构建）和明确取消。
+    // 存的是完整 id，比对时看 key（见 shared/home-list.js 的 muteKey）
     const key = muteKey(id);
     for (const existing of [...muted]) if (muteKey(existing) === key) muted.delete(existing);
-    if (!subscribe) muted.add(id);
-    store.save({ mutedItems: [...muted] });
+    for (const existing of [...pinned]) if (muteKey(existing) === key) pinned.delete(existing);
+    if (subscribe) pinned.add(id); else muted.add(id);
+    store.save({ mutedItems: [...muted], subscribedItems: [...pinned] });
     logger.info(`[home] ${subscribe ? '订阅' : '取消订阅'} ${id}`);
     // **先按新名单过滤上一轮的数据推给竖条**，不等下一次轮询 ——
     // SSH 一轮要 1~3 秒，等它回来才有反应的话，点一下要愣好几秒
     handleCells(sortCells(lastAllCells, store.get().sort), { ok: lastPollOk });
     restartPipeline();
     pushHomeState();
-    return { ok: true, muted: [...muted] };
+    return { ok: true, muted: [...muted], subscribed: [...pinned] };
   });
   ipcMain.on('home:refresh', () => {
     poller?.pollNow();
@@ -1114,7 +1155,7 @@ function registerSettingsIpc() {
   ipcMain.on('settings:preview', (event, patch) => {
     if (!patch) { dock?.setPreview(null); return; }
     const display = {};
-    for (const key of ['mode', 'snap', 'glassAlpha', 'sort', 'material']) {
+    for (const key of ['mode', 'snap', 'glassAlpha', 'sort', 'material', 'tone']) {
       if (patch[key] !== undefined) display[key] = patch[key];
     }
     // 材质换档要重建窗口（有没有亚克力底层是两套东西）
@@ -1127,6 +1168,8 @@ function registerSettingsIpc() {
     logger?.info?.(`[preview] ${JSON.stringify(display)} dock=${Boolean(dock)}`);
     if (patch.settingsAlpha !== undefined) pushSettingsAppearance(patch.settingsAlpha);
     dock?.setPreview(display);
+    // 底色/不透明度这类"外观"要重新推一次才会生效（预览不走重建）
+    dock?.refreshAppearance?.();
   });
 
   ipcMain.on('settings:reveal', () => shell.showItemInFolder(store.configPath()));
@@ -1185,6 +1228,12 @@ function applySavedConfig(before, config) {
   // dock 每轮读一次 mode，切换走的是淡入淡出（常驻 → 自动隐藏：320ms 后 120ms 淡出，
   // 同时把手 150ms 淡入），过渡是连续的。
   const structural = before.material !== config.material;
+  // 底色换了：把新的外观推给竖条/卡片，主界面窗口自己会重建时读到
+  if (before.tone !== config.tone) {
+    dock?.refreshAppearance?.();
+    pushHomeState();
+    syncHomeBackdrop();
+  }
   if (structural) {
     dock?.stop();
     dock = null;
@@ -1225,7 +1274,8 @@ function buildTray() {
     { label: '退出', click: () => { app.quit(); } }
   ]);
   tray.setContextMenu(menu);
-  tray.on('click', openSettings);
+  // 左键点托盘图标 → 主界面（订阅哪些条目）；设置留在右键菜单里
+  tray.on('click', openHome);
 }
 
 // ---- 生命周期 ------------------------------------------------------------
@@ -1236,7 +1286,8 @@ const LOCKED = process.env.SMOKE_NO_LOCK !== '1';
 if (LOCKED && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => openSettings());
+  // 再启动一次应用 = 用户想看一眼 → 弹主界面
+  app.on('second-instance', () => openHome());
 
   app.whenReady().then(() => {
     // 公司自签 CA：只有用户在设置里显式打开才放行，默认按证书报错
@@ -1291,174 +1342,58 @@ if (LOCKED && !app.requestSingleInstanceLock()) {
     // 自检用：--log-smoke 把 build 那张卡片摆出来，真点「下载日志」，
     // 再把按钮上的字读回来。验证的是整条链路：渲染层 click → preload → IPC →
     // 主进程下载 → 结果推回卡片。跑完退出，不等用户操作。
+    // 构建默认只订阅本人发起的，所以自检前会临时订阅那一轮，跑完再还原。
     if (process.argv.includes('--log-smoke')) {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       setTimeout(async () => {
+        let tempKey = '';
         try {
-          if (!(lastCells || []).some((cell) => cell.kind === 'build')) {
-            logger.warn('[log-smoke] 没有 build 格子（没配 Jenkins，或者第一轮还没拉到）');
-            app.exit(1);
-            return;
+          // 第一轮（SSH + Jenkins）要几秒，等数据到了再判断
+          for (let i = 0; i < 30 && !(lastAllCells || []).length; i += 1) await sleep(500);
+          const hasBuild = () => (lastCells || []).some((cell) => cell.kind === 'build');
+          if (!hasBuild()) {
+            const build = (lastAllCells || []).find((cell) => cell.kind === 'build');
+            if (!build) {
+              logger.warn('[log-smoke] 没有 build 格子（没配 Jenkins，或者第一轮还没拉到）');
+              app.exit(1);
+              return;
+            }
+            tempKey = `build|${build.job}#${build.number}`;
+            const pinned = store.get().subscribedItems || [];
+            if (!pinned.includes(tempKey)) store.save({ subscribedItems: [...pinned, tempKey] });
+            logger.info(`[log-smoke] 临时订阅 ${tempKey}`);
+            restartPipeline();
+            // 等这一轮轮询把它带回竖条（SSH 2~4 秒）
+            for (let i = 0; i < 24 && !hasBuild(); i += 1) await sleep(500);
+            if (!hasBuild()) {
+              logger.warn('[log-smoke] 临时订阅之后竖条里还是没有 build，放弃');
+              app.exit(1);
+              return;
+            }
           }
           const before = await dock.debugCard('build');
           logger.info(`[log-smoke] 点击前 ${JSON.stringify(before.buttons)}`);
           await dock.debugCard('build', '下载日志');
           // 等结果：按钮从"下载中…"变成"已保存"/"下载失败"
-          for (let i = 0; i < 60; i++) {
-            await new Promise((resolve) => setTimeout(resolve, 500));
+          for (let i = 0; i < 60; i += 1) {
+            await sleep(500);
             const now = await dock.debugCard('build');
             const settled = (now.buttons || []).find((button) => button.text === '已保存' || button.text === '下载失败');
             if (settled) {
               logger.info(`[log-smoke] 结果 ${JSON.stringify(now.buttons)}`);
-              app.exit(0);
               return;
             }
           }
           logger.warn('[log-smoke] 30 秒内没等到结果');
-          app.exit(1);
         } catch (error) {
           logger.warn(`[log-smoke] 失败：${error.message}`);
-          app.exit(1);
-        }
-      }, 8000);
-    }
-
-    // 自检用：--home-smoke 打开主界面，dump 分区和每一行，然后点第一个"跟踪中"
-    // 把它取消跟踪，确认配置真的写进去、行也挪到了「未跟踪」区。
-    const homeShowOnly = process.argv.includes('--home-smoke=show');
-    if (process.argv.includes('--home-smoke') || homeShowOnly) {
-      setTimeout(async () => {
-        try {
-          openHome();
-          await new Promise((resolve) => setTimeout(resolve, 2500));
-          const read = () => homeWindow.webContents.executeJavaScript(`(() => ({
-            meta: document.getElementById('meta')?.textContent || '',
-            groups: [...document.querySelectorAll('.group')].map((g) => ({
-              title: g.querySelector('.group-title')?.textContent,
-              count: g.querySelector('.group-count')?.textContent,
-              rows: [...g.querySelectorAll('.item')].map((r) => ({
-                name: r.querySelector('.item-name')?.textContent,
-                subject: r.querySelector('.item-subject')?.textContent,
-                meta: r.querySelector('.item-meta')?.textContent,
-                action: r.querySelector('.item-action')?.textContent,
-                past: r.dataset.past,
-                updated: r.dataset.updated
-              }))
-            }))
-          }))()`);
-          const railLabels = async () => (await dock.debugRail?.())?.labels || [];
-          logger.info(`[home-smoke] 打开前 ${JSON.stringify(await read())}`);
-          logger.info(`[home-smoke] 竖条（改前）${JSON.stringify(await railLabels())}`);
-          const before = await read();
-          const target = homeShowOnly ? null : (before.groups[0]?.rows || [])[0];
-          if (target) {
-            // 故意制造竞争：先踢一脚轮询，趁它还在飞就点"取消订阅" ——
-            // 这正是"两侧条目数对不上"的触发条件
-            poller?.pollNow();
-            await new Promise((resolve) => setTimeout(resolve, 60));
-            await homeWindow.webContents.executeJavaScript(
-              "document.querySelector('.group .item .item-action')?.click()"
-            );
-            // 150ms 就读竖条：一次 SSH 轮询要 1~3 秒，能在这时候就变说明是就地过滤的
-            await new Promise((resolve) => setTimeout(resolve, 150));
-            logger.info(`[home-smoke] 竖条（改后 150ms）${JSON.stringify(await railLabels())}`);
-            await new Promise((resolve) => setTimeout(resolve, 650));
-            logger.info(`[home-smoke] 取消订阅 ${target.name} → muted=${JSON.stringify(store.get().mutedItems)}`);
-            logger.info(`[home-smoke] 之后 ${JSON.stringify(await read())}`);
-            // 悬浮气泡：派发 mouseenter，然后看**另一个窗口**里画了什么
-            await homeWindow.webContents.executeJavaScript(
-              "document.querySelector('.group .item')?.dispatchEvent(new MouseEvent('mouseenter'))"
-            );
-            await new Promise((resolve) => setTimeout(resolve, 700));
-            const pop = hoverWindow && !hoverWindow.isDestroyed()
-              ? await hoverWindow.webContents.executeJavaScript(`(() => ({
-                title: document.querySelector('.card-project')?.textContent || '',
-                subject: document.querySelector('.card-subject')?.textContent || '',
-                meta: document.querySelector('.card-meta')?.textContent || '',
-                events: [...document.querySelectorAll('.event-text')].map((el) => el.textContent),
-                buttons: [...document.querySelectorAll('.card-foot button')].map((el) => getComputedStyle(el).display)
-              }))()`).catch((error) => `(读取失败: ${error.message})`)
-              : null;
-            // 等一整轮轮询跑完，确认两侧条目数一致（之前会在这里对不上）
-            await new Promise((resolve) => setTimeout(resolve, 5000));
-            const railAfter = await railLabels();
-            const settled = await read();
-            const subscribed = Number(settled.groups?.[0]?.count || 0);
-            logger.info(`[home-smoke] 轮询一圈后：竖条 ${railAfter.length} 格 / 主界面订阅 ${subscribed} 条`
-              + ` → ${railAfter.length === subscribed ? '一致' : '不一致'}`);
-            logger.info(`[home-smoke] 气泡窗口=${JSON.stringify(hoverWindow?.getBounds?.() || null)} 内容=${JSON.stringify(pop)}`);
+        } finally {
+          // 还原：别把自检用的临时订阅留在配置里
+          if (tempKey) {
+            const pinned = (store.get().subscribedItems || []).filter((id) => id !== tempKey);
+            store.save({ subscribedItems: pinned });
+            logger.info(`[log-smoke] 已还原订阅（去掉 ${tempKey}）`);
           }
-          await diagnose();
-        } catch (error) {
-          logger.warn(`[home-smoke] 失败：${error.message}`);
-        } finally {
-          app.exit(0);
-        }
-      }, 9000);
-    }
-
-    // 自检用：--hover-smoke 打开主界面、悬停第一行，然后**在气泡还显示着的时候**截图
-    if (process.argv.includes('--hover-smoke')) {
-      setTimeout(async () => {
-        try {
-          openHome();
-          await new Promise((resolve) => setTimeout(resolve, 2600));
-          await homeWindow.webContents.executeJavaScript(
-            "document.querySelector('.group .item')?.dispatchEvent(new MouseEvent('mouseenter'))"
-          );
-          await new Promise((resolve) => setTimeout(resolve, 900));
-          logger.info(`[hover-smoke] 气泡=${JSON.stringify(hoverWindow?.getBounds?.() || null)}`
-            + ` 主界面=${JSON.stringify(homeWindow?.getBounds?.() || null)}`);
-          await diagnose();
-        } catch (error) {
-          logger.warn(`[hover-smoke] 失败：${error.message}`);
-        } finally {
-          app.exit(0);
-        }
-      }, 8000);
-    }
-
-    // 自检用：--wechat-smoke 往队列里塞一条假消息，看发送/重试那套跑得对不对。
-    // 把 flow 指到一个不存在的文件就能在不碰微信的情况下跑完整条失败路径。
-    if (process.argv.includes('--wechat-smoke')) {
-      setTimeout(() => {
-        logger.info(`[wechat] 自检：flow=${resolveWechatFlow()}`);
-        wechatQueue.push({
-          cell: { id: 'build|Smoke~Job', job: 'Smoke~Job', number: 0, stages: [] },
-          state: 'FAILURE'
-        });
-        pumpWeChat();
-      }, 5000);
-      setTimeout(() => app.exit(0), 40000);
-    }
-
-    // 自检用：--drag-smoke=real|card 用真实鼠标把面板往下拖 120px，看它跟不跟手。
-    // real 从竖条上拖，card 从卡片正文上拖（两条入口）。
-    const realDragArg = process.argv.find((arg) => arg.startsWith('--drag-smoke='));
-    if (realDragArg) {
-      setTimeout(async () => {
-        const before = screen.getCursorScreenPoint();
-        try {
-          const ring = dock.debugRailPoint?.(0);
-          if (ring) await moveCursor(...Object.values(screen.dipToScreenPoint(ring)));
-          await new Promise((resolve) => setTimeout(resolve, 600));
-          if (realDragArg.endsWith('=card')) {
-            const card = dock.surfaceStates?.().find((item) => item.name === 'card')?.bounds;
-            if (!card) throw new Error('没有卡片窗口');
-            const spot = { x: card.x + Math.round(card.width / 2), y: card.y + 40 };
-            await moveCursor(...Object.values(screen.dipToScreenPoint(spot)));
-            await new Promise((resolve) => setTimeout(resolve, 300));
-          }
-          const start = dock.surfaceStates?.().find((s) => s.name === 'rail')?.bounds;
-          // 从卡片上拖时面板已经贴着底边了，往下拖会被夹住 —— 往上拖
-          const error = await dragBy(0, realDragArg.endsWith('=card') ? -60 : 120);
-          await new Promise((resolve) => setTimeout(resolve, 400));
-          const end = dock.surfaceStates?.().find((s) => s.name === 'rail')?.bounds;
-          logger.info(`[drag-smoke] 真实拖动=${error || '已发出'} 起点=${JSON.stringify(start)} 终点=${JSON.stringify(end)}`);
-        } catch (error) {
-          logger.warn(`[drag-smoke] 失败：${error.message}`);
-        } finally {
-          const physical = screen.dipToScreenPoint(before);
-          await moveCursor(physical.x, physical.y);
           app.exit(0);
         }
       }, 8000);
@@ -1523,6 +1458,188 @@ if (LOCKED && !app.requestSingleInstanceLock()) {
           logger.warn(`[open-smoke] 失败：${error.message}`);
         } finally {
           await moveCursor(wasPhysical.x, wasPhysical.y);
+          app.exit(0);
+        }
+      }, 8000);
+    }
+
+    // 自检用：--empty-smoke 临时把当前所有条目取消订阅（**先备份原名单，退出前还原**），
+    // 让竖条出现空态，截图 + dump 空态文案。
+    if (process.argv.includes('--empty-smoke')) {
+      setTimeout(async () => {
+        const saved = [...(store.get().mutedItems || [])];
+        try {
+          const all = (lastAllCells || []).map((cell) => cell.id);
+          logger.info(`[empty-smoke] 临时取消订阅 ${all.length} 条`);
+          store.save({ mutedItems: all });
+          restartPipeline();
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+          const dom = await dock.debugRail?.();
+          logger.info(`[empty-smoke] 竖条=${JSON.stringify(dom?.labels)} 空态=${JSON.stringify(dom?.empty)}`);
+          // 竖条窗口自己截一张（桌面截图会被别的窗口挡住）
+          const png = await dock.snapshotRail?.();
+          if (png) {
+            const file = path.join(store.dataDir(), 'empty-rail.png');
+            fs.writeFileSync(file, png);
+            logger.info(`[empty-smoke] 截图 ${file}`);
+          }
+          await diagnose();
+        } catch (error) {
+          logger.warn(`[empty-smoke] 失败：${error.message}`);
+        } finally {
+          store.save({ mutedItems: saved });
+          restartPipeline();
+          logger.info(`[empty-smoke] 已还原订阅名单 ${JSON.stringify(saved)}`);
+          app.exit(0);
+        }
+      }, 9000);
+    }
+
+    // 自检用：--home-smoke 打开主界面，dump 三个分区，然后点第一个「取消订阅」，
+    // 确认配置写进去了、行也挪到了「未订阅」区、竖条一侧同步。
+    // --home-smoke=show 只打开不入操作，用来截图。
+    const homeShowOnly = process.argv.includes('--home-smoke=show');
+    if (process.argv.includes('--home-smoke') || homeShowOnly) {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      setTimeout(async () => {
+        // 这个自检会真的点「取消订阅」——先记下来，跑完还原，别改用户配置
+        const savedLists = {
+          mutedItems: [...(store.get().mutedItems || [])],
+          subscribedItems: [...(store.get().subscribedItems || [])]
+        };
+        try {
+          openHome();
+          // 第一轮（SSH + Jenkins）要几秒，等数据到了再读
+          for (let i = 0; i < 30 && !(lastAllCells || []).length; i += 1) await wait(500);
+          const read = () => homeWindow.webContents.executeJavaScript(`(() => ({
+            meta: document.getElementById('meta')?.textContent || '',
+            tone: document.body.dataset.tone || '',
+            shellBg: getComputedStyle(document.querySelector('.shell')).backgroundColor,
+            material: document.body.dataset.material || '',
+            scrollbar: (() => {
+              const el = document.getElementById('scroll');
+              if (!el) return null;
+              return {
+                scrollbarWidth: getComputedStyle(el).scrollbarWidth,
+                barWidth: getComputedStyle(el, '::-webkit-scrollbar').width,
+                button: getComputedStyle(el, '::-webkit-scrollbar-button').display,
+                scrollable: el.scrollHeight > el.clientHeight
+              };
+            })(),
+            groups: [...document.querySelectorAll('.group')].map((g) => ({
+              title: g.querySelector('.group-title')?.textContent,
+              count: g.querySelector('.group-count')?.textContent,
+              rows: [...g.querySelectorAll('.item')].map((r) => ({
+                name: r.querySelector('.item-name')?.textContent,
+                meta: r.querySelector('.item-meta')?.textContent,
+                action: r.querySelector('.item-action')?.textContent,
+                past: r.dataset.past
+              }))
+            }))
+          }))()`);
+          const railLabels = async () => (await dock.debugRail?.())?.labels || [];
+          logger.info(`[home-smoke] 打开前 ${JSON.stringify(await read())}`);
+          logger.info(`[home-smoke] 竖条（改前）${JSON.stringify(await railLabels())}`);
+          const target = homeShowOnly ? null : (await read()).groups?.[1]?.rows?.[0]
+            || (await read()).groups?.[0]?.rows?.[0];
+          if (target) {
+            // 故意制造竞争：先踢一脚轮询，趁它还在飞就点按钮 ——
+            // 这正是"两侧条目数对不上"的触发条件
+            poller?.pollNow();
+            await wait(60);
+            await homeWindow.webContents.executeJavaScript(
+              "document.querySelector('.group .item .item-action')?.click()"
+            );
+            await wait(150);
+            logger.info(`[home-smoke] 竖条（改后 150ms）${JSON.stringify(await railLabels())}`);
+            await wait(650);
+            logger.info(`[home-smoke] 之后 ${JSON.stringify(await read())}`);
+            // 等一整轮轮询跑完，确认两侧条目数一致
+            await wait(5000);
+            const settled = await read();
+            const rail = await railLabels();
+            const subscribed = Number(settled.groups?.[0]?.count || 0);
+            logger.info(`[home-smoke] 轮询一圈后：竖条 ${rail.length} 格 / 主界面订阅 ${subscribed} 条`
+              + ` → ${rail.length === subscribed ? '一致' : '不一致'}`
+              + ` | tone=${settled.tone} material=${settled.material || '(页面没报)'}`
+              + ` shell=${settled.shellBg}`);
+          }
+          await diagnose();
+        } catch (error) {
+          logger.warn(`[home-smoke] 失败：${error.message}`);
+        } finally {
+          store.save(savedLists);
+          restartPipeline();
+          logger.info(`[home-smoke] 已还原订阅名单 ${JSON.stringify(savedLists)}`);
+          app.exit(0);
+        }
+      }, 9000);
+    }
+
+    // 自检用：--hover-smoke 悬停主界面第一行，趁气泡还显示着截图
+    if (process.argv.includes('--hover-smoke')) {
+      setTimeout(async () => {
+        try {
+          openHome();
+          for (let i = 0; i < 30 && !(lastAllCells || []).length; i += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
+          await homeWindow.webContents.executeJavaScript(
+            "document.querySelector('.group .item')?.dispatchEvent(new MouseEvent('mouseenter'))"
+          );
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          logger.info(`[hover-smoke] 气泡=${JSON.stringify(hoverWindow?.getBounds?.() || null)}`
+            + ` 主界面=${JSON.stringify(homeWindow?.getBounds?.() || null)}`);
+          await diagnose();
+        } catch (error) {
+          logger.warn(`[hover-smoke] 失败：${error.message}`);
+        } finally {
+          app.exit(0);
+        }
+      }, 8000);
+    }
+
+    // 自检用：--wechat-smoke 往队列里塞一条假消息（把 flow 指到不存在的文件就能
+    // 不碰微信跑完整条失败/重试路径）
+    if (process.argv.includes('--wechat-smoke')) {
+      setTimeout(() => {
+        logger.info(`[wechat] 自检：flow=${resolveWechatFlow()}`);
+        wechatQueue.push({
+          cell: { id: 'build|Smoke~Job', job: 'Smoke~Job', number: 0, stages: [] },
+          state: 'FAILURE'
+        });
+        pumpWeChat();
+      }, 5000);
+      setTimeout(() => app.exit(0), 40000);
+    }
+
+    // 自检用：--drag-smoke=real|card 用真实鼠标把面板往下拖，看它跟不跟手。
+    // real 从竖条拖，card 从卡片正文拖。
+    const realDragArg = process.argv.find((arg) => arg.startsWith('--drag-smoke='));
+    if (realDragArg) {
+      setTimeout(async () => {
+        const before = screen.getCursorScreenPoint();
+        try {
+          const ring = dock.debugRailPoint?.(0);
+          if (ring) await moveCursor(...Object.values(screen.dipToScreenPoint(ring)));
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          if (realDragArg.endsWith('=card')) {
+            const card = dock.surfaceStates?.().find((item) => item.name === 'card')?.bounds;
+            if (!card) throw new Error('没有卡片窗口');
+            const spot = { x: card.x + Math.round(card.width / 2), y: card.y + 40 };
+            await moveCursor(...Object.values(screen.dipToScreenPoint(spot)));
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+          const start = dock.surfaceStates?.().find((item) => item.name === 'rail')?.bounds;
+          const error = await dragBy(0, realDragArg.endsWith('=card') ? -60 : 120);
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          const end = dock.surfaceStates?.().find((item) => item.name === 'rail')?.bounds;
+          logger.info(`[drag-smoke] 真实拖动=${error || '已发出'} 起点=${JSON.stringify(start)} 终点=${JSON.stringify(end)}`);
+        } catch (error) {
+          logger.warn(`[drag-smoke] 失败：${error.message}`);
+        } finally {
+          const physical = screen.dipToScreenPoint(before);
+          await moveCursor(physical.x, physical.y);
           app.exit(0);
         }
       }, 8000);

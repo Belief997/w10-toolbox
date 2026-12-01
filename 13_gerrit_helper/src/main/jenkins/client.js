@@ -41,6 +41,27 @@ function consoleTextUrl(base, job, number) {
   return `${jobUrl(base, job)}/${encodeURIComponent(String(number))}/consoleText`;
 }
 
+// 这一轮是谁触发的。取第一个带信息的 cause：
+//   手动触发 → { id: 'roy_xie', name: '谢怡荣' }
+//   定时 / 上游触发 → { id: '', name: 'Started by timer' }（这两种"不是我发起的"）
+// 完全拿不到 causes（权限或老版本）→ null，调用方按"未知"处理
+function startedByOf(build) {
+  const actions = Array.isArray(build?.actions) ? build.actions : [];
+  for (const action of actions) {
+    const causes = action?.causes;
+    if (!Array.isArray(causes)) continue;
+    for (const cause of causes) {
+      if (!cause) continue;
+      const id = String(cause.userId || '').trim();
+      const name = String(cause.userName || '').trim();
+      if (id || name) return { id, name };
+      const text = String(cause.shortDescription || '').trim();
+      if (text) return { id: '', name: text };
+    }
+  }
+  return null;
+}
+
 const STAGE_STATUS = Object.freeze({
   SUCCESS: 'SUCCESS',
   IN_PROGRESS: 'IN_PROGRESS',
@@ -281,7 +302,10 @@ function createJenkinsClient({ baseUrl, username, token, timeoutMs = 15000 }) {
       const root = jobUrl(base, job);
       // lastBuild 可能 404（从没构建过），wfapi 也可能 404（不是 Pipeline job）
       const build = await fetchJson(
-        `${root}/lastBuild/api/json?tree=number,building,result,timestamp,duration,estimatedDuration,displayName`
+        // actions[causes[*]] 是"谁触发的"：UserIdCause 带 userId/userName，
+        // 定时或上游触发只有 shortDescription
+        `${root}/lastBuild/api/json?tree=number,building,result,timestamp,duration,`
+        + 'estimatedDuration,displayName,actions[causes[*]]'
       ).catch((error) => {
         if (error.status === 404) return null;
         throw error;
@@ -335,7 +359,8 @@ function createJenkinsClient({ baseUrl, username, token, timeoutMs = 15000 }) {
         progress,
         stages,
         current: current?.stage || null,
-        currentState: current?.state || null
+        currentState: current?.state || null,
+        startedBy: startedByOf(build)
       };
     }
   };
@@ -344,6 +369,7 @@ function createJenkinsClient({ baseUrl, username, token, timeoutMs = 15000 }) {
 module.exports = {
   STAGE_STATUS,
   consoleTextUrl,
+  startedByOf,
   createJenkinsClient,
   currentStage,
   jobUrl,

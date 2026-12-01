@@ -25,6 +25,24 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* 卡片底色：灰白（接近 Windows 任务栏）。只作用于卡片这一块 surface ——
+   竖条上全是圆环和数字，保持深色更好认。
+   注意 --glass 是在 :root 里算好的，这里必须**重新声明 --glass** 才能生效
+   （自定义属性在声明处求值，只改 --glass-rgb 不会带动它）。 */
+body[data-surface="card"][data-tone="light"] {
+  --glass: rgba(243, 246, 249, var(--glass-opacity, 0.68));
+  --text: #1b212a;
+  --muted: #5b6673;
+  --line-rgb: 20, 24, 30;
+  --line-alpha: 0.14;
+  --overlay-rgb: 20, 24, 30;
+  --accent: #2f7d63;
+  --success: #2f7d63;
+  --red: #b3443a;
+  --orange: #9a6b1f;
+  --blue: #2f6390;
+}
+
 /* 背后有真亚克力时，底色只用来压暗，不需要自己撑可读性。
    但卡片要读字，必须比竖条厚一档 —— 竖条只有圆环和数字，
    卡片是成段的文字，0.45 在花哨背景上根本看不清。
@@ -119,6 +137,54 @@ html, body {
   font-size: 10px;
   line-height: 1.5;
   color: var(--muted);
+}
+
+/* 没有订阅条目时的空态：虚线圆环 + 加号，整块可点 → 打开主界面。
+   竖条只有 64px 宽，所以只放一行小字（"3 条未订阅" / "暂无订阅"）。 */
+.empty-slot {
+  position: absolute;
+  /* 只沿**长轴**让出肩位：竖排是上下，横排是左右。
+     两边都让的话竖条里只剩 8px 宽，文字会被裁没（之前 .empty 就是这么瞎的）。 */
+  inset: var(--body-inset, 0px) 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 4px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.empty-slot:hover { background: rgba(var(--overlay-rgb), 0.07); }
+.empty-ring {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(var(--overlay-rgb), 0.3);
+  transition: border-color 140ms ease;
+}
+.empty-slot:hover .empty-ring { border-color: rgba(var(--ring-color, var(--accent)), 0.6); }
+.empty-plus {
+  font-size: 13px;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.85;
+  transform: translateY(-0.5px);
+}
+.empty-text {
+  font-size: 9.5px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* 横排（贴顶/贴底）时肩位在左右两端 */
+body[data-edge="top"] .empty-slot,
+body[data-edge="bottom"] .empty-slot {
+  inset: 3px var(--body-inset, 0px);
 }
 
 /* 等第一轮数据：转圈 + 小字。静态的"正在读取"看不出来它在动 */

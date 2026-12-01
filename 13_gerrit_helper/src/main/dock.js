@@ -67,6 +67,8 @@ function createDock(options) {
   // 竖条正在淡出：这期间先别放小把手出来（两块不同时在场）
   let railFadingOut = false;
   let cardVisible = false;
+  // 这一轮拉到的条目总数（含未订阅的），空态用它显示还剩几条没订阅
+  let availableCells = 0;
   let cardHeight = 0;
   let cardPayload = null;
   let cardFlash = null;
@@ -270,9 +272,9 @@ function createDock(options) {
     const count = Math.max(0, cells.length);
     // 沿轴方向的可用长度：竖排看工作区高度，横排看宽度
     const available = Math.max(MIN_CELL_HEIGHT, (horizontal ? work.width : work.height) - m.screenMargin * 2);
-    // 还没有数据时面板里放的是"转圈 + 读取中"，长度不能按 0 格算 ——
-    // 悬空 chrome 只有 12px、贴边的玻璃体只有中间一截，环都会被裁
-    const loadingOnly = count === 0 && !hasData;
+    // 一条格子都没有时面板里放的是占位块（转圈 / 空态"＋"），长度不能按 0 格算 ——
+    // 悬空 chrome 只有 12px、贴边也只有 56px，占位块会被裁得只剩半个
+    const placeholder = count === 0;
     const { cellSize, natural, along } = railLength({
       count,
       cellSize: horizontal ? m.cellWidth : m.cellHeight,
@@ -281,7 +283,7 @@ function createDock(options) {
       padding: m.padding,
       cellGap: m.cellGap,
       available,
-      loading: loadingOnly
+      loading: placeholder
     });
     // 横排时 thickness 是高度，竖排时是宽度 —— 两者都等于 railWidth
     const thickness = m.railWidth;
@@ -692,6 +694,8 @@ function createDock(options) {
       focused,
       slots,
       railHeight: rail.height,
+      // 一共拉到多少条（含未订阅的）：空态要显示"还有几条没订阅"
+      available: availableCells,
       // 玻璃体从哪开始（贴边时两端是凹肩，内容要避开）：加载块/空态文案居中在它里面
       bodyInset: Math.round(rail.topPad || 0)
     });
@@ -1184,6 +1188,8 @@ function createDock(options) {
     });
     ipcMain.on('dock:manualRefresh', () => options.onManualRefresh?.());
     ipcMain.on('dock:openSettings', () => options.onOpenSettings?.());
+    // 竖条空着时点那块"＋"→ 打开主界面去订阅
+    ipcMain.on('dock:openHome', () => options.onOpenHome?.());
     ipcMain.on('dock:cardSize', (event, payload) => {
       // 主界面那个"悬浮气泡"复用的是同一套卡片渲染，也会发这个频道 —— 只认自己的卡片窗口
       if (surfaceOf(event.sender) !== 'card') return;
@@ -1212,7 +1218,10 @@ function createDock(options) {
 
   // 外观不跟着格子走：改透明度不需要重建窗口，推一次就行
   function pushAppearance() {
-    const payload = { glassAlpha: readConfig('glassAlpha') ?? 70 };
+    const payload = {
+      glassAlpha: readConfig('glassAlpha') ?? 70,
+      tone: readConfig('tone') === 'light' ? 'light' : 'dark'
+    };
     for (const name of SURFACE_NAMES) send(name, 'dock:appearance', payload);
     syncBackdropOpacity();
   }
@@ -1281,7 +1290,7 @@ function createDock(options) {
       if (!patch) { preview = null; }
       else {
         preview = { ...(preview || {}) };
-        for (const key of ['mode', 'snap', 'glassAlpha', 'sort', 'material']) {
+        for (const key of ['mode', 'snap', 'glassAlpha', 'sort', 'material', 'tone']) {
           if (patch[key] !== undefined) preview[key] = patch[key];
         }
       }
@@ -1441,6 +1450,14 @@ function createDock(options) {
       return frames;
     },
 
+    // 自检用：把竖条窗口自己截下来（不依赖桌面截图，窗口被挡住也能拍到）
+    snapshotRail: async () => {
+      const win = wins.rail;
+      if (!win || win.isDestroyed()) return null;
+      const image = await win.webContents.capturePage();
+      return image.isEmpty() ? null : image.toPNG();
+    },
+
     // 调试用：读竖条窗口里的实际 DOM —— 环的位置和形状是否对得上，
     // 只能靠"元素真的落在哪"来判断，不能靠算出来的坐标。
     debugRail: () => {
@@ -1454,7 +1471,7 @@ function createDock(options) {
         return {
           win: { w: innerWidth, h: innerHeight },
           edge: document.body.dataset.edge,
-          empty: document.querySelector('.empty')?.textContent || '',
+          empty: (document.querySelector('.empty-slot') || document.querySelector('.empty'))?.textContent || '',
           // 有 spinner 且动画真的在跑，才算"loading 动画生效"
           spinner: (() => {
             const el = document.querySelector('.loading-ring');
@@ -1530,6 +1547,8 @@ function createDock(options) {
             clientH: scroll.clientHeight
           } : null,
           card: all('.card').map(box),
+          tone: document.body.dataset.tone || '',
+          material: document.documentElement.dataset.material || '',
           // 底部按钮：三个并排是不是真的排得下，看宽度
           buttons: all('.card-foot button').map((el) => ({
             text: el.textContent.trim(),
@@ -1608,7 +1627,8 @@ function createDock(options) {
     pushRefreshState: (payload) => send('card', 'dock:refreshState', payload || {}),
     // seed = 重建时回填的旧数据；ok=false 表示这轮没拉到，
     // 两种都不算"已经拿到过数据"，面板继续显示"正在读取"
-    setCells(next, { seed = false, ok = true } = {}) {
+    setCells(next, { seed = false, ok = true, available = null } = {}) {
+      if (Number.isFinite(available)) availableCells = Math.max(0, Math.round(available));
       if (!seed && ok) {
         hasData = true;
         // 第一轮数据到了：启动亮相从这一刻开始数 HOLD 秒（不超过兜底上限）

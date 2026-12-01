@@ -182,6 +182,43 @@ test('jenkins.logDir 默认空串（= 程序目录下的 build_log），原样�
   assert.strictEqual(normalize({ jenkins: { url: 'x' } }).jenkins.logDir, '');
 });
 
+test('订阅规则：构建默认只订阅本人发起的，change 默认订阅', () => {
+  const { subscriptionFilter, subKey } = require('../src/shared/home-list');
+  const mine = { kind: 'build', job: 'A~B', number: 268, startedByMe: true };
+  const others = { kind: 'build', job: 'A~B', number: 268, startedByMe: false };
+  const unknown = { kind: 'build', job: 'A~B', number: 268 };
+  const change = { kind: 'change', id: 'https://g|10231' };
+
+  assert.strictEqual(subscriptionFilter({})(mine), true, '我发起的构建默认订阅');
+  assert.strictEqual(subscriptionFilter({})(others), false, '别人发起的默不订阅');
+  assert.strictEqual(subscriptionFilter({})(unknown), true, '判断不出来就保持老行为（订阅）');
+  assert.strictEqual(subscriptionFilter({})(change), true, 'change 默认订阅');
+
+  // 明确订阅 / 明确取消都覆盖默认值
+  assert.strictEqual(
+    subscriptionFilter({ subscribedItems: ['build|A~B#268'] })(others), true, '别人那轮被手动订阅'
+  );
+  assert.strictEqual(
+    subscriptionFilter({ mutedItems: ['build|A~B#268'] })(mine), false, '自己那轮被手动取消'
+  );
+  assert.strictEqual(subKey(mine), 'build|A~B#268', '构建的键带构建号，下一轮重新判默认');
+});
+
+test('Jenkins causes → 谁发起的', () => {
+  const { startedByOf } = require('../src/main/jenkins/client');
+  const user = { actions: [{ causes: [{ userId: 'alice', userName: '谢怡荣', shortDescription: 'Started by user 谢怡荣' }] }] };
+  assert.deepStrictEqual(startedByOf(user), { id: 'alice', name: '谢怡荣' });
+  const timer = { actions: [{ causes: [{ shortDescription: 'Started by timer' }] }] };
+  assert.strictEqual(startedByOf(timer).id, '', '定时/上游触发没有 userId');
+  assert.strictEqual(startedByOf({}), null, '拿不到 causes');
+
+  const { toBuildCell } = require('../src/shared/build');
+  const base = { number: 1, state: 'SUCCESS', job: 'J' };
+  assert.strictEqual(toBuildCell({ ...base, startedBy: { id: 'alice' } }, { self: 'alice' }).startedByMe, true);
+  assert.strictEqual(toBuildCell({ ...base, startedBy: { id: 'bob' } }, { self: 'alice' }).startedByMe, false);
+  assert.strictEqual(toBuildCell(base, { self: 'alice' }).startedByMe, true, '拿不到就按"是"');
+});
+
 test('mutedItems 去空白、丢空串', () => {
   assert.deepStrictEqual(normalize({}).mutedItems, [], '默认没有');
   assert.deepStrictEqual(

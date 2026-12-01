@@ -19,7 +19,7 @@ const { sortCells } = require('../shared/diff');
 const { toBuildCell } = require('../shared/build');
 const { toCell, toEvents } = require('../shared/model');
 const { withRecency } = require('../shared/recency');
-const { muteKey, mutedKeySet } = require('../shared/home-list');
+const { muteKey, mutedKeySet, subscriptionFilter } = require('../shared/home-list');
 
 // 前面加 (?<!-) 是为了不把 `-owner:self`（排除）当成"我的"
 const ROLE_PATTERNS = [
@@ -161,16 +161,20 @@ function createPoller({ getConfig, getClient, getJenkins, onCells, logger = cons
       const results = await mapLimit(jobs, 3, (job) => jenkins.status(job));
       for (const entry of results) {
         if (!entry.ok) { errors.push(`Jenkins: ${entry.error.message}`); continue; }
-        const cell = toBuildCell(entry.value, { base: jenkins.base });
+        const cell = toBuildCell(entry.value, {
+          base: jenkins.base,
+          // 用来判断这一轮是不是本人发起的
+          self: config.jenkins?.username || ''
+        });
         if (cell) buildCells.push(cell);
       }
     }
 
     // 取消订阅的条目：不进竖条（也就不会再弹通知）。主界面要用**未过滤**的列表，
     // 所以两份都留着 —— allCells 里带 muted 标记的由主界面自己区分
-    const muted = mutedKeySet(config.mutedItems);
     const allCells = sortCells([...allChangeCells, ...buildCells], config.sort);
-    const cells = allCells.filter((cell) => !muted.has(muteKey(cell.id)));
+    // 订阅判定统一走 subscriptionFilter：change 默认在，构建只默认订阅本人发起的
+    const cells = allCells.filter(subscriptionFilter(config));
 
     const authFailed = errors.some((message) => /认证失败|Permission denied|publickey|Unauthorized/i.test(message));
     return {

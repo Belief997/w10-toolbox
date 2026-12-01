@@ -21,6 +21,14 @@ function stageMark(stage) {
 
 function toBuildCell(build, context = {}) {
   if (!build) return null;
+  // 是不是我发起的：拿 Jenkins 的 causes 和配置里的用户名比（大小写不敏感）。
+  // 完全拿不到 causes（权限 / 老版本）时算**是** —— 保持老行为，别让构建突然从竖条消失
+  const self = String(context.self || '').trim().toLowerCase();
+  const startedBy = build.startedBy || null;
+  const startedByMe = startedBy
+    ? Boolean(self) && (String(startedBy.id || '').toLowerCase() === self
+      || String(startedBy.name || '').toLowerCase() === self)
+    : true;
   const tone = BUILD_TONE[build.state] || BUILD_TONE.IN_PROGRESS;
   const running = build.state === 'IN_PROGRESS' || build.state === 'PAUSED_PENDING_INPUT';
   // 环：在跑就是整体进度，跑完就是满
@@ -32,6 +40,9 @@ function toBuildCell(build, context = {}) {
     // 卡片和通知都靠它
     url: build.url,
     number: build.number,
+    // 谁触发的：{ id, name } 或 null；startedByMe 决定默认订不订阅
+    startedBy,
+    startedByMe,
     state: build.state,
     building: build.building,
     status: build.state,

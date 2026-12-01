@@ -163,12 +163,17 @@
 
   function apply(payload) {
     if (!payload) return;
+    if (payload.tone) document.body.dataset.tone = payload.tone === 'light' ? 'light' : 'dark';
     if (Array.isArray(payload.items)) items = payload.items;
     const { items: _ignored, ...rest } = payload;
     state = { ...state, ...rest };
     render();
   }
 
+  // 有没有真亚克力：有就用半透明玻璃（后面是真模糊），没有就得用实底
+  api.onMaterial((payload) => {
+    document.body.dataset.material = payload?.native ? 'native' : 'tint';
+  });
   api.onState(apply);
   api.load().then(apply).catch((error) => { meta.textContent = `加载失败：${error.message}`; });
 })();

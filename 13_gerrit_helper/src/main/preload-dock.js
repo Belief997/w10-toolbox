@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('gerritDock', {
   dragEnd: () => ipcRenderer.send('dock:dragEnd'),
   scroll: (delta) => ipcRenderer.send('dock:scroll', { delta }),
   openSettings: () => ipcRenderer.send('dock:openSettings'),
+  // 竖条空着时点那块加号 → 打开主界面
+  openHome: () => ipcRenderer.send('dock:openHome'),
   onCells: (callback) => subscribe('dock:cells', callback),
   onFocus: (callback) => subscribe('dock:focus', callback),
   onShape: (callback) => subscribe('dock:shape', callback),

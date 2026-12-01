@@ -47,6 +47,10 @@
   let slots = [];
   let edge = 'right';
   let loading = true;
+  // 这一轮拉到多少条（含未订阅的）—— 空态拿它说"还有几条没订阅"
+  let available = 0;
+  // 空态那行字是按哪个数字画的：数字变了要重画，否则一直显示旧的
+  let renderedAvailable = -1;
   // 玻璃体从哪开始（贴边时两端是凹肩）—— 加载块和空态文案要居中在玻璃体里
   let bodyInset = 0;
   let moreUp = null;
@@ -76,6 +80,29 @@
   }
 
   // 等第一轮数据时的占位：转圈 + 一行小字。静态文字看不出来"它在动"。
+  // 没有订阅的条目时显示的那一块：虚线圆环 + 加号，点一下打开主界面去订阅。
+  // 竖条只有 64px 宽，所以标题压到一行（"3 条未订阅" / "暂无订阅"）。
+  function emptyBlock() {
+    const wrap = document.createElement('div');
+    wrap.className = 'empty-slot';
+    wrap.title = '点击打开主界面，管理订阅';
+    const ring = document.createElement('div');
+    ring.className = 'empty-ring';
+    const plus = document.createElement('span');
+    plus.className = 'empty-plus';
+    plus.textContent = '+';
+    ring.append(plus);
+    const text = document.createElement('span');
+    text.className = 'empty-text';
+    text.textContent = available > 0 ? `${available} 条未订阅` : '暂无订阅';
+    wrap.append(ring, text);
+    wrap.addEventListener('click', () => {
+      if (draggedRecently) return;
+      api.openHome();
+    });
+    return wrap;
+  }
+
   function loadingBlock() {
     const wrap = document.createElement('div');
     wrap.className = 'loading';
@@ -93,6 +120,7 @@
     if (payload.slots?.length) slots = payload.slots;
     if (payload.side) edge = payload.side;
     if (typeof payload.loading === 'boolean') loading = payload.loading;
+    if (Number.isFinite(payload.available)) available = payload.available;
     if (typeof payload.bodyInset === 'number') {
       bodyInset = payload.bodyInset;
       document.body.style.setProperty('--body-inset', `${bodyInset}px`);
@@ -107,10 +135,8 @@
       if (loading) {
         content.append(loadingBlock());
       } else {
-        const empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.innerHTML = '还没有跟踪的<br>change<br><br>托盘 → 设置';
-        content.append(empty);
+        renderedAvailable = available;
+        content.append(emptyBlock());
       }
       nodes = [];
       moreUp = null;
@@ -196,11 +222,13 @@
     // 横竖切换、格子数量变化都要重建；其余情况也把新坐标收下来，
     // updateRail 会照着套 —— 贴边/悬空切换就是"数量没变但坐标变了"
     // 拉取结束（loading 变 false）但没有跟踪项时，得重建才能把"正在读取"换成"还没有跟踪"
-    const changedLayout = (payload?.side || edge) !== edge
+    const changedLayout = (cells.length === 0 && available !== renderedAvailable)
+      || (payload?.side || edge) !== edge
       || (payload?.slots?.length ?? slots.length) !== slots.length
       || (payload?.loading === true) !== loading;
     if (Array.isArray(payload?.slots)) slots = payload.slots;
     if (typeof payload?.loading === 'boolean') loading = payload.loading;
+    if (Number.isFinite(payload?.available)) available = payload.available;
     if (payload?.side) {
       edge = payload.side;
       document.body.dataset.edge = edge;
@@ -538,6 +566,8 @@
     const percent = Math.max(0, Math.min(100, Number(payload?.glassAlpha) || 0));
     const alpha = percent / 100;   // 100 = 完全不透明
     document.documentElement.style.setProperty('--glass-opacity', alpha.toFixed(3));
+    // 卡片底色：dark = 深玻璃；light = 灰白（接近任务栏）
+    document.body.dataset.tone = payload?.tone === 'light' ? 'light' : 'dark';
   });
 
   api.onShape(applyShape);
