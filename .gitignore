@@ -36,3 +36,7 @@ __pycache__/
 12_h264_bw/samples/
 12_h264_bw/out/
 12_h264_bw/ref/
+
+# 18_rv565: 编码测试产物（README 里有重建命令，勿入库）
+18_rv565/*.avi
+18_rv565/*.png
