@@ -1,0 +1,550 @@
+{
+ "start": "https://grokbot.yin.wiki/",
+ "fetched_at": "2026-12-16T16:06:21+0800",
+ "files": [
+  {
+   "url": "https://grokbot.yin.wiki/index.html",
+   "status": 200,
+   "type": "text/html",
+   "bytes": 37966,
+   "file": "index.html",
+   "sha256": "01c2a81277126098298ec586bb9677deac72d4b778203d79d19235ef40e019da"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/tokens.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 2499,
+   "file": "design-system/tokens.css",
+   "sha256": "67dc767b7926dbc7e9f0794073c42192d51dc9015fe52ccaa81382a43d177e2b"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/components.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 15388,
+   "file": "design-system/components.css",
+   "sha256": "d60dcbeec00aa1145150c0748ed3f7f2a9511d044f52bfcc8df80d890cde61a4"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/site.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 33022,
+   "file": "design-system/site.css",
+   "sha256": "572caf246dfdf11bac0d0bc95b9cbe00f219ebb4561152a11a7d60d30e09990f"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/page-index.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 623,
+   "file": "design-system/page-index.css",
+   "sha256": "64eb285262c4d650baea8bdc740cf4e87397136f94dcbd1cceccf6c1c34d68ec"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/shapes.html",
+   "status": 200,
+   "type": "text/html",
+   "bytes": 22957,
+   "file": "shapes.html",
+   "sha256": "783eaf2b1903bbd45865e1e1ff7dbe5d2b643da29f1dc32cc921c7978084c564"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/workshop.html",
+   "status": 200,
+   "type": "text/html",
+   "bytes": 21341,
+   "file": "workshop.html",
+   "sha256": "22b2f8755fd873267feb5705f42cfe2dabbe8aed5cfde540e67a3224550b1572"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/editor.html",
+   "status": 200,
+   "type": "text/html",
+   "bytes": 8302,
+   "file": "editor.html",
+   "sha256": "1d6882b9ce9b9f06c6d2c5d1272402637dcfdcba78a7988f0ba928eb4b74236e"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/glow.html",
+   "status": 200,
+   "type": "text/html",
+   "bytes": 7863,
+   "file": "glow.html",
+   "sha256": "baba3cccdaf2360a543528dba8f4856af076fe4f4cd57b18c395c2e7b3adce96"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/shell.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 3892,
+   "file": "design-system/shell.js",
+   "sha256": "7bfd36f399ae3efe2c35e27c73b1c3d3d47363cf81951085f24621056267ac11"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/main.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 1951,
+   "file": "js/main.js",
+   "sha256": "ba2ec7f3ad6ca00622f32cafd9afb0cb61fee8e730f6790ff98383ed133eaced"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/index.toc.svg",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "index.toc.svg",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/brand.svg",
+   "status": 200,
+   "type": "image/svg+xml",
+   "bytes": 4643,
+   "file": "design-system/brand.svg",
+   "sha256": "8cc9260ee66f491cd46968064ef09344df4c3b863d944da48442f5839e52aefe"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/shapes-main.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 1346,
+   "file": "js/shapes-main.js",
+   "sha256": "98ba9532ace6c6effebb3bab2c015ae8d1581c39fc101fadd5e1028b89503cb8"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/workshop-main.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 192,
+   "file": "js/workshop-main.js",
+   "sha256": "520ff967c0b7e653fafe1a96dbc6a7f1714ea4bf9ab5ccc17650be26ddfbe1d8"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/page-editor.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 280,
+   "file": "design-system/page-editor.css",
+   "sha256": "abc73489c535d7a290f0cfb02eedc392aa986397f0e203fbb979e32c18e915e5"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/editor.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 44997,
+   "file": "js/editor.js",
+   "sha256": "1dde9584841217e413a97557e5ce90bb7119f3c26768514d3148c2fd2584935f"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/page-glow.css",
+   "status": 200,
+   "type": "text/css",
+   "bytes": 947,
+   "file": "design-system/page-glow.css",
+   "sha256": "969b150e5bd8f8224bb4fa9e67c996712756e48c55255e85e69222fbc0c18851"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/glow.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 1282,
+   "file": "js/glow.js",
+   "sha256": "df6c0d294f4de95685f08d99b8d1e7abd03f792c6dff273b790fe0be2d9363b0"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/design-system/design-system/shell.js",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "design-system/design-system/shell.js",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/i18n.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2531,
+   "file": "js/i18n/i18n.js",
+   "sha256": "81321ff5c6f807f4806ec148f4b3e30c29db21d5c284fab79953980e8a193635"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/grok-player.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 95369,
+   "file": "js/vendor/grok-player.js",
+   "sha256": "41d6646094609426fc14324a1cc7082f1f75c5a4659af628880387e508e6bbc7"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/svg-pipeline.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5670,
+   "file": "js/sections/svg-pipeline.js",
+   "sha256": "3ab6f3f92ea6c5d9abb7917d0558cbbf6758866b5d7c1ddfcb183d51a91077b9"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/morph.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5039,
+   "file": "js/sections/morph.js",
+   "sha256": "8576f7b2646c35eb152f255f1b7d19bb4c94bf073dd7ff7c7c8d606d69e1e291"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/clip.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 11261,
+   "file": "js/sections/clip.js",
+   "sha256": "4cadbd8609714ee91d1aa3abc7d1fe952ee21b03cfed9c6e760ea8e0b8720aed"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/spring.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 3386,
+   "file": "js/sections/spring.js",
+   "sha256": "c4333a6fd614939e01a64047499b64ee0c7fceccb3b0e3290cef82a5ce947d43"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/springs.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5317,
+   "file": "js/sections/springs.js",
+   "sha256": "0daa9d08753bca9a0cefe81cf43c4304b241cfeaf67195e3ebdb22ddc914ac59"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/sphere.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5940,
+   "file": "js/sections/sphere.js",
+   "sha256": "bffaf78d2f350629042af02cdaea2db4337995023a059b068f5a7160b328786c"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/blink.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2515,
+   "file": "js/sections/blink.js",
+   "sha256": "6d4ae3a0570709321d926b0cd4cdb5a2a165a0c5a010877e99f34b33e1d48195"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/states.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 4834,
+   "file": "js/sections/states.js",
+   "sha256": "02dd109cbe4fe832cbf8349027664cd4caec8f7fa42a4db853f14eaa49826ddd"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/gallery.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5436,
+   "file": "js/sections/gallery.js",
+   "sha256": "413d9600958b5d3591d15690971ea55c13c39bd28b69b02b0e7523dc80f8fffa"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/compare.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 1574,
+   "file": "js/sections/compare.js",
+   "sha256": "f63f456e739a264b5db6db68b2e6cc0ecf04ed4ceeb9e60cee47ddff8ea5e971"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/shape-data.json",
+   "status": 200,
+   "type": "application/json",
+   "bytes": 78712,
+   "file": "js/vendor/shape-data.json",
+   "sha256": "6e32bbce8441c19d044dcc46132a40e5bc9d4199873ecc912fa7ed7503e164ab"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/shapes-pipeline.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 9483,
+   "file": "js/sections/shapes-pipeline.js",
+   "sha256": "8e0a2e408ff3142605145a32ca18b8759a8eb2c34054425fa58d97cf0d818132"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/shapes-lab.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 9292,
+   "file": "js/sections/shapes-lab.js",
+   "sha256": "564591d9e62be073764105d6e4712387b8d0c8a7b38d7b03111dfede6eda1722"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/shapes-rings.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 7441,
+   "file": "js/sections/shapes-rings.js",
+   "sha256": "57a02def9ec548634ed93cf9c6441d1247016398b46c5db0ceb8c808e41cb7da"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/shapes-tables.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 5102,
+   "file": "js/sections/shapes-tables.js",
+   "sha256": "79da1409af17dbaf613e98e24f4927c3519b4288b4473310472868601ff47257"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/js/vendor/shape-data.json",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/js/vendor/shape-data.json",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/shapes-workshop.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 13932,
+   "file": "js/sections/shapes-workshop.js",
+   "sha256": "429efd2108e260625e8789c2ffb818727ba1329546228db8c5e8969afdd9f12b"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/grok-recipes.json",
+   "status": 200,
+   "type": "application/json",
+   "bytes": 127692,
+   "file": "js/vendor/grok-recipes.json",
+   "sha256": "3af2702c600cbfed18d5b3c99f0e002490e1be2656b08d15255e2731ddc442e0"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/js/vendor/grok-recipes.json",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/js/vendor/grok-recipes.json",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/i18n/i18n.js",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/i18n/i18n/i18n.js",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 337,
+   "file": "js/i18n/zh.js",
+   "sha256": "e84fd007421c5b956eb00a74aea2bc9bc8c46254264bf63770e4d10edef75663"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 567,
+   "file": "js/i18n/en.js",
+   "sha256": "137b9c26775aa4f06b6d54a06e80a8d2936b37496c6f108676d26df15a8e2bb9"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/vendor/grok-player.js",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/vendor/vendor/grok-player.js",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/lib.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2915,
+   "file": "js/lib.js",
+   "sha256": "974472eb7a0bf1a0aef8d2280a5e19a9d0b7f1aa495e2068a999e25aa51236e2"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/sections/js/vendor/grok-recipes.json",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/sections/js/vendor/grok-recipes.json",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/lib-shapes.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 10789,
+   "file": "js/lib-shapes.js",
+   "sha256": "ccebf93eba0d8715b32c8c0d7d2f0d5fd8bd6daa2b6a0773f608335d25da856a"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/index.eager-platform-DUN5VkaE.js",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/vendor/index.eager-platform-DUN5VkaE.js",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/vendor/avatar-explainer/tools/extract-recipes.mjs",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/vendor/avatar-explainer/tools/extract-recipes.mjs",
+   "sha256": ""
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/common.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 285,
+   "file": "js/i18n/zh/common.js",
+   "sha256": "b8e1d3c2e5438f07b02680f13f7b9d2c9e8eeac2b16fd84229746c6c0355ebd3"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/index-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 6880,
+   "file": "js/i18n/zh/index-js.js",
+   "sha256": "eae4e2288c82bccf3952ea4a11dade480b143963690df4d9ff7eba695bd2f59a"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/shapes-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 7368,
+   "file": "js/i18n/zh/shapes-js.js",
+   "sha256": "32af31bb0d842ed36e522fc8ac9fc6d770c397dda56dc89e70206151effb1c94"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/workshop-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2201,
+   "file": "js/i18n/zh/workshop-js.js",
+   "sha256": "c605f9deba27fdc380c15c5b0fa2ff29c2d38f70b36d975152627cc1da8d4046"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/editor-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 3687,
+   "file": "js/i18n/zh/editor-js.js",
+   "sha256": "025f9f89e2b76cb682bf7bf7966254933289d42a56746eda467c78e7827dfc5e"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/zh/glow-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 19,
+   "file": "js/i18n/zh/glow-js.js",
+   "sha256": "450f0af4f4c1ecc4c7180f2e364c8a59bfed69dd350fb6b47bce8641c2a37786"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/common.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 689,
+   "file": "js/i18n/en/common.js",
+   "sha256": "5f065c9a62a8e60dbca91cc869e3c00f54cbe7e3be9a7ffe9644974d79298c21"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/index.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 23445,
+   "file": "js/i18n/en/index.js",
+   "sha256": "61b776f025ed0a21ba4f516729fc93a88ae0179769e380a9ab5a88660bd988e8"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/shapes.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 12756,
+   "file": "js/i18n/en/shapes.js",
+   "sha256": "cf0a3d573f3770143f7208eed99b770bd20d79b0c87d7ae64804c94b3fa9cc3f"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/workshop.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 11627,
+   "file": "js/i18n/en/workshop.js",
+   "sha256": "7615184b57d63240040af7fd21b714df7e49b7d5a1875eacc9779a1b005a17e3"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/editor.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2912,
+   "file": "js/i18n/en/editor.js",
+   "sha256": "33184925d8ce1868237a284e7f7d9704fa7fa7f899d891989c80ca47af69c347"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/glow.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2812,
+   "file": "js/i18n/en/glow.js",
+   "sha256": "48c17bd9cad93f35666f97a9e8555aeec70bd752dfa58ce48db45647fb78caad"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/index-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 6502,
+   "file": "js/i18n/en/index-js.js",
+   "sha256": "1ab674efdf6cd54b297b91d353ef6dc2a39b0a3b52818ad3e8a1466fbec0970b"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/shapes-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 7682,
+   "file": "js/i18n/en/shapes-js.js",
+   "sha256": "8b385d8e9ebeed5fef0f45aba102fc33e1929992bfac5ad4f416d0149a5cecab"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/workshop-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 2194,
+   "file": "js/i18n/en/workshop-js.js",
+   "sha256": "0a79fb01b878475b8913356146958c7d193f52a75d562d1053bf7acce88f519f"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/editor-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 3732,
+   "file": "js/i18n/en/editor-js.js",
+   "sha256": "a79b8ed27e34744b8cb05befe0ff9bfa2e68ad3caedf73904232a5b04653ff6e"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/glow-js.js",
+   "status": 200,
+   "type": "application/javascript",
+   "bytes": 19,
+   "file": "js/i18n/en/glow-js.js",
+   "sha256": "450f0af4f4c1ecc4c7180f2e364c8a59bfed69dd350fb6b47bce8641c2a37786"
+  },
+  {
+   "url": "https://grokbot.yin.wiki/js/i18n/en/index.toc.svg",
+   "status": 404,
+   "type": "text/html",
+   "bytes": 0,
+   "file": "js/i18n/en/index.toc.svg",
+   "sha256": ""
+  }
+ ]
+}
